@@ -1,0 +1,41 @@
+HASIL EVALUASI IDENTIFIKASI TEKSTUR KAIN (GLCM + KNN)
+=======================================================
+
+Total data      : 1485 gambar
+Data latih/uji  : 1188 / 297 (80% / 20%)
+Jumlah data per kelas:
+label
+cotton          219
+cotton_mixed    219
+denim           219
+wool            217
+polyester       212
+viscose         212
+silk            187
+
+Model terbaik   : K = 5
+Akurasi         : 41.41%
+
+CLASSIFICATION REPORT
+              precision    recall  f1-score   support
+
+      cotton       0.38      0.45      0.41        44
+cotton_mixed       0.39      0.41      0.40        44
+       denim       0.49      0.64      0.55        44
+   polyester       0.27      0.21      0.24        42
+        silk       0.48      0.43      0.46        37
+     viscose       0.51      0.44      0.47        43
+        wool       0.34      0.30      0.32        43
+
+    accuracy                           0.41       297
+   macro avg       0.41      0.41      0.41       297
+weighted avg       0.41      0.41      0.41       297
+
+CONFUSION MATRIX
+[[20  5 10  3  1  3  2]
+ [ 6 18  6  6  3  1  4]
+ [ 1  4 28  1  1  1  8]
+ [ 9  6  3  9  5  7  3]
+ [ 8  2  2  4 16  3  2]
+ [ 5  4  0  6  3 19  6]
+ [ 4  7  8  4  4  3 13]]
