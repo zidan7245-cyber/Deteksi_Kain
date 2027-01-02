@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Identifikasi Tekstur Kain — GLCM &amp; KNN</title>
+  <style>
+    :root {
+      --bg: #0B1120;
+      --surface: #131C31;
+      --surface-2: #1A2642;
+      --border: #243352;
+      --accent: #38BDF8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+      --green: #34D399;
+      --amber: #F59E0B;
+      --red: #F87171;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar Kiri */
+    .sidebar {
+      width: 300px;
+      min-width: 280px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .brand {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+    .brand-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-dim);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .brand h1 {
+      font-size: 18px;
+      line-height: 1.3;
+      font-weight: 700;
+    }
+    .brand p {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .side-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 15px;
+    }
+    .side-card h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      padding: 5px 0;
+    }
+    .status-row span:first-child { color: var(--muted); }
+    .status-row strong { color: var(--text); }
+    .dot-ok {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+    }
+
+    /* Toggle & Slider */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .toggle-label { font-size: 13.5px; font-weight: 600; }
+    .toggle-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-switch {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: 0.2s;
+    }
+    .slider-switch:before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider-switch { background: var(--accent); }
+    .switch input:checked + .slider-switch:before { transform: translateX(20px); }
+
+    .range-wrap label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .range-wrap input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .guide-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .guide-list li strong { color: var(--text); }
+
+    /* Konten Utama */
+    .main {
+      flex: 1;
+      padding: 24px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 18px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0B1120;
+    }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Grid 2 Kolom (Kamera Lebih Lebar + Penjelasan Kanan) */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(440px, 1.35fr) minmax(340px, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 1060px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #0B1120;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { opacity: 0.9; color: #0B1120; }
+    .btn-freeze-on {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    /* Frame Kamera */
+    .video-box {
+      position: relative;
+      background: #060A14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-box img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .video-placeholder {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 20px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .badge-freeze {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(245, 158, 11, 0.92);
+      color: #0B1120;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    /* Dropzone Upload */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 18px;
+      text-align: center;
+      background: #0D1526;
+      cursor: pointer;
+      transition: 0.18s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .dropzone p { font-size: 14px; color: var(--text); font-weight: 600; }
+    .dropzone span { font-size: 12.5px; color: var(--muted); display: block; margin-top: 6px; }
+    .upload-preview {
+      margin-top: 14px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: none;
+      max-height: 320px;
+      background: #060A14;
+      text-align: center;
+    }
+    .upload-preview img {
+      max-width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+    }
+
+    /* Panel Hasil & Penjelasan Kain */
+    .empty-state {
+      background: var(--surface-2);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+    }
+    .empty-state .state-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .empty-state h4 { font-size: 16px; margin-bottom: 6px; }
+    .empty-state p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+
+    .result-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .result-hero .kain-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .conf-badge {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Top-3 Progress Bars */
+    .top3-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .section-label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .bar-item { margin-bottom: 8px; }
+    .bar-item:last-child { margin-bottom: 0; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .bar-track {
+      height: 7px;
+      background: #0B1120;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Detail Info Grid */
+    .info-section {
+      margin-bottom: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .info-section p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #E2E8F0;
+    }
+
+    .pros-cons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 640px) { .pros-cons { grid-template-columns: 1fr; } }
+    .pros-cons ul {
+      padding-left: 17px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #E2E8F0;
+    }
+    .pros-cons li { margin-bottom: 4px; }
+    .label-pro { color: var(--green); }
+    .label-con { color: var(--amber); }
+
+    .glcm-chips {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .glcm-chip {
+      background: #0B1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .glcm-chip span { color: var(--muted); }
+    .glcm-chip strong { color: var(--accent); font-family: Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR PENGATURAN -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-tag">Computer Vision &bull; GLCM + KNN</div>
+      <h1>Identifikasi Tekstur Bahan Kain</h1>
+      <p>Dashboard deteksi bahan pakaian secara real-time &amp; analisis foto.</p>
+    </div>
+
+    <div class="side-card">
+      <h3>Status Model Aktif</h3>
+      <div class="status-row">
+        <span>Model</span>
+        <strong><span class="dot-ok"></span>model_knn.pkl</strong>
+      </div>
+      <div class="status-row">
+        <span>Jumlah Kelas</span>
+        <strong>{{ meta.n_classes }} Jenis Kain</strong>
+      </div>
+      <div class="status-row">
+        <span>Nilai K Optimal</span>
+        <strong>K = {{ meta.k_neighbors }}</strong>
+      </div>
+      <div class="status-row">
+        <span>Fitur Ekstraksi</span>
+        <strong>GLCM 18 Fitur (d=1,3,5)</strong>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <h3>Pengaturan Deteksi</h3>
+      <div class="control-group">
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Filter Non-Kain</div>
+            <div class="toggle-sub">Tolak wajah, kulit, &amp; dinding polos</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleFilter" {% if meta.filter_aktif %}checked{% endif %} />
+            <span class="slider-switch"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Otomatis Buka Analisis</div>
+            <div class="toggle-sub">Langsung pindah ke halaman hasil saat kain terdeteksi</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleAutoDetail" checked />
+            <span class="slider-switch"></span>
+          </label>
+        </div>
+
+        <div class="range-wrap">
+          <label for="roiSlider">
+            <span>Ukuran Kotak Bidik ROI</span>
+            <span id="roiVal" style="color: var(--accent);">{{ meta.roi_size }} px</span>
+          </label>
+          <input type="range" id="roiSlider" min="140" max="360" step="10" value="{{ meta.roi_size }}" />
+        </div>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <h3>Panduan Singkat</h3>
+      <ul class="guide-list">
+        <li><strong>1. Pencahayaan:</strong> Pastikan ruangan cukup terang agar serat kain terbaca jelas.</li>
+        <li><strong>2. Posisi Kain:</strong> Dekatkan permukaan kain hingga memenuhi kotak bidik tengah.</li>
+        <li><strong>3. Presentasi:</strong> Klik <strong>Kunci Hasil / Freeze</strong> untuk menahan hasil saat menjelaskan.</li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- KONTEN UTAMA -->
+  <main class="main">
+    <div class="topbar">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabBtnCam" onclick="switchTab('cam')">1. Kamera Real-Time</button>
+        <button class="tab-btn" id="tabBtnUpload" onclick="switchTab('upload')">2. Upload Foto</button>
+        <button class="tab-btn" id="tabBtnDetail" onclick="switchTab('detail')" style="display:none;">3. Halaman Analisis Hasil</button>
+      </div>
+      <div style="font-size: 13px; color: var(--muted);">
+        Kelas didukung: <strong style="color: var(--text);">{{ meta.classes | join(', ') }}</strong>
+      </div>
+    </div>
+
+    <!-- TAB 1: KAMERA REAL-TIME -->
+    <section id="panelCam" class="tab-panel active">
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Live Stream Kamera Webcam</div>
+            <div class="btn-group">
+              <button class="btn btn-primary" id="btnToggleCam" onclick="toggleCamera()">Buka Kamera Deteksi</button>
+              <button class="btn" id="btnFreeze" onclick="toggleFreeze()" disabled>Kunci Hasil / Freeze</button>
+            </div>
+          </div>
+          <div class="video-box">
+            <div class="badge-freeze" id="freezeBadge">HASIL DIKUNCI (FREEZE)</div>
+            <img id="videoStream" style="display: none;" alt="Stream Kamera" />
+            <div class="video-placeholder" id="videoPlaceholder">
+              Kamera belum aktif.<br />
+              Klik tombol biru <strong>Buka Kamera Deteksi</strong> di atas, lalu arahkan kain/baju ke kotak bidik.<br />
+              Begitu terdeteksi, web akan <strong>otomatis membuka halaman analisis lengkapnya</strong>.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Hasil Identifikasi &amp; Penjelasan Bahan Kain</div>
+          </div>
+          <div id="camResultArea">
+            <div class="empty-state">
+              <div class="state-pill">MENUNGGU KAMERA</div>
+              <h4>Belum Terdeteksi Kain</h4>
+              <p>Aktifkan kamera lalu arahkan permukaan kain ke dalam kotak bidik.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: UPLOAD FOTO -->
+    <section id="panelUpload" class="tab-panel">
+      <div class="workspace-grid">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Unggah Foto Permukaan Kain</div>
+          </div>
+          <div class="dropzone" id="dropzone">
+            <p>Tarik &amp; lepas foto kain di sini, atau klik untuk memilih file</p>
+            <span>Mendukung format JPG / PNG (otomatis crop tengah &amp; resize 200x200 px)</span>
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+          <div class="upload-preview" id="uploadPreview">
+            <img id="uploadPreviewImg" alt="Pratinjau foto kain" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Hasil Analisis Foto Kain</div>
+          </div>
+          <div id="uploadResultArea">
+            <div class="empty-state">
+              <div class="state-pill">SIAP MENGANALISIS</div>
+              <h4>Belum Ada Foto Diunggah</h4>
+              <p>Pilih atau seret foto permukaan kain di sebelah kiri untuk melihat hasil klasifikasi GLCM + KNN dan penjelasan bahannya.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HALAMAN ANALISIS LENGKAP (OTOMATIS MUNCUL SETELAH TERDETEKSI) -->
+    <section id="panelDetail" class="tab-panel">
+      <div class="card" style="max-width: 980px;">
+        <div class="card-header" style="border-bottom: 1px solid var(--border); padding-bottom: 14px;">
+          <div>
+            <div class="section-label" style="margin-bottom: 2px; color: var(--green);">Deteksi Berhasil</div>
+            <div class="card-title" style="font-size: 18px;">Halaman Analisis Lengkap Bahan Kain</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary" onclick="scanKainLain()">Scan Kain Lainnya (Buka Kamera)</button>
+            <button class="btn" onclick="switchTab('upload')">Analisis dari Upload Foto</button>
+          </div>
+        </div>
+        <div id="detailResultArea"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let cameraRunning = false;
+    let isFrozen = false;
+    let pollTimer = null;
+    let stableCount = 0;
+    let lastStableLabel = null;
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderResultCard(targetId, data, emptyTitle) {
+      const box = document.getElementById(targetId);
+      if (!data.detected || !data.info) {
+        const alasan = data.alasan_tolak || "Arahkan permukaan kain ke dalam kotak bidik";
+        box.innerHTML = `
+          <div class="empty-state">
+            <div class="state-pill">BELUM TERDETEKSI KAIN</div>
+            <h4>${escapeHtml(emptyTitle || "Belum Terdeteksi Kain — Arahkan permukaan kain ke dalam kotak bidik")}</h4>
+            <p>${escapeHtml(alasan)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const info = data.info;
+      const top3Html = (data.top3 || []).map(item => `
+        <div class="bar-item">
+          <div class="bar-head">
+            <span>${escapeHtml(item.nama)}</span>
+            <strong>${item.persen}%</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width: ${Math.min(100, item.persen)}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      const prosHtml = (info.kelebihan || []).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+      const consHtml = (info.kekurangan || []).map(x => `<li>${escapeHtml(x)}</li>`).join("");
+
+      const glcmHtml = (data.glcm || []).map(g => `
+        <div class="glcm-chip">
+          <span>${escapeHtml(g.nama)}</span>
+          <strong>${g.nilai}</strong>
+        </div>
+      `).join("");
+
+      const catatanHtml = data.catatan ? `
+        <div class="info-section" style="border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08);">
+          <div class="section-label label-con">Catatan Foto</div>
+          <p>${escapeHtml(data.catatan)}</p>
+        </div>
+      ` : "";
+
+      box.innerHTML = `
+        <div class="result-hero">
+          <div>
+            <div class="section-label" style="margin-bottom: 4px;">Bahan Kain Terdeteksi</div>
+            <div class="kain-name">${escapeHtml(info.nama)}</div>
+          </div>
+          <div class="conf-badge">Keyakinan ${data.confidence}%</div>
+        </div>
+        ${catatanHtml}
+
+        <div class="top3-box">
+          <div class="section-label">Top-3 Kandidat Kemiripan</div>
+          ${top3Html}
+        </div>
+
+        <div class="info-section">
+          <div class="section-label">Terbuat dari Apa (Asal Serat)</div>
+          <p>${escapeHtml(info.asal_serat)}</p>
+        </div>
+
+        <div class="info-section">
+          <div class="section-label">Ciri Khas &amp; Tekstur</div>
+          <p>${escapeHtml(info.ciri_tekstur)}</p>
+        </div>
+
+        <div class="pros-cons">
+          <div class="info-section" style="margin-bottom: 0;">
+            <div class="section-label label-pro">Kelebihan</div>
+            <ul>${prosHtml}</ul>
+          </div>
+          <div class="info-section" style="margin-bottom: 0;">
+            <div class="section-label label-con">Kekurangan</div>
+            <ul>${consHtml}</ul>
+          </div>
+        </div>
+
+        <div class="info-section">
+          <div class="section-label">Contoh Pakaian</div>
+          <p>${escapeHtml(info.contoh_pakaian)}</p>
+        </div>
+
+        <div class="info-section">
+          <div class="section-label">Tips Perawatan</div>
+          <p>${escapeHtml(info.perawatan)}</p>
+        </div>
+
+        <div class="info-section" style="margin-bottom: 0;">
+          <div class="section-label">Nilai Fitur GLCM (d = 1)</div>
+          <div class="glcm-chips">${glcmHtml}</div>
+        </div>
+      `;
+    }
+
+    async function updateSettings(payload) {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    document.getElementById("toggleFilter").addEventListener("change", (e) => {
+      updateSettings({ filter_aktif: e.target.checked });
+    });
+
+    const roiSlider = document.getElementById("roiSlider");
+    const roiVal = document.getElementById("roiVal");
+    roiSlider.addEventListener("input", () => {
+      roiVal.textContent = roiSlider.value + " px";
+    });
+    roiSlider.addEventListener("change", () => {
+      updateSettings({ roi_size: parseInt(roiSlider.value, 10) });
+    });
+
+    async function startCamera() {
+      const img = document.getElementById("videoStream");
+      const ph = document.getElementById("videoPlaceholder");
+      const btnCam = document.getElementById("btnToggleCam");
+      const btnFreeze = document.getElementById("btnFreeze");
+
+      img.src = "/video_feed?t=" + Date.now();
+      img.style.display = "block";
+      ph.style.display = "none";
+      cameraRunning = true;
+      isFrozen = false;
+      stableCount = 0;
+      lastStableLabel = null;
+      btnCam.textContent = "Hentikan Kamera";
+      btnCam.classList.remove("btn-primary");
+      btnFreeze.disabled = false;
+      btnFreeze.textContent = "Kunci Hasil / Freeze";
+      btnFreeze.classList.remove("btn-freeze-on");
+      document.getElementById("freezeBadge").style.display = "none";
+
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(pollCameraStatus, 350);
+    }
+
+    async function stopCamera() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const img = document.getElementById("videoStream");
+      const ph = document.getElementById("videoPlaceholder");
+      const btnCam = document.getElementById("btnToggleCam");
+      const btnFreeze = document.getElementById("btnFreeze");
+
+      img.src = "";
+      img.style.display = "none";
+      ph.style.display = "block";
+      cameraRunning = false;
+      isFrozen = false;
+      btnCam.textContent = "Buka Kamera Deteksi";
+      btnCam.classList.add("btn-primary");
+      btnFreeze.disabled = true;
+      btnFreeze.textContent = "Kunci Hasil / Freeze";
+      btnFreeze.classList.remove("btn-freeze-on");
+      document.getElementById("freezeBadge").style.display = "none";
+
+      await fetch("/api/camera/stop", { method: "POST" });
+    }
+
+    function toggleCamera() {
+      if (cameraRunning) stopCamera();
+      else startCamera();
+    }
+
+    async function toggleFreeze() {
+      if (!cameraRunning) return;
+      isFrozen = !isFrozen;
+      await updateSettings({ frozen: isFrozen });
+      const btnFreeze = document.getElementById("btnFreeze");
+      const badge = document.getElementById("freezeBadge");
+      if (isFrozen) {
+        btnFreeze.textContent = "Buka Kunci (Lanjut)";
+        btnFreeze.classList.add("btn-freeze-on");
+        badge.style.display = "block";
+      } else {
+        btnFreeze.textContent = "Kunci Hasil / Freeze";
+        btnFreeze.classList.remove("btn-freeze-on");
+        badge.style.display = "none";
+      }
+    }
+
+    async function pollCameraStatus() {
+      if (!cameraRunning || isFrozen) return;
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        renderResultCard(
+          "camResultArea",
+          data,
+          "Belum Terdeteksi Kain — Arahkan permukaan kain ke dalam kotak bidik"
+        );
+
+        const autoDetail = document.getElementById("toggleAutoDetail").checked;
+        if (autoDetail && data.detected && data.info) {
+          if (data.label === lastStableLabel) {
+            stableCount += 1;
+          } else {
+            lastStableLabel = data.label;
+            stableCount = 1;
+          }
+          // Setelah stabil ~1.4 detik (4x polling berturut-turut), langsung pindah ke halaman analisis lengkap
+          if (stableCount >= 4) {
+            stableCount = 0;
+            renderResultCard("detailResultArea", data);
+            document.getElementById("tabBtnDetail").style.display = "inline-block";
+            await stopCamera();
+            switchTab("detail");
+          }
+        } else {
+          stableCount = 0;
+          lastStableLabel = null;
+        }
+      } catch (err) {
+        // abaikan gangguan sesaat saat stream berhenti
+      }
+    }
+
+    function scanKainLain() {
+      switchTab("cam");
+      startCamera();
+    }
+
+    function switchTab(tab) {
+      const isCam = tab === "cam";
+      const isUpload = tab === "upload";
+      const isDetail = tab === "detail";
+      document.getElementById("panelCam").classList.toggle("active", isCam);
+      document.getElementById("panelUpload").classList.toggle("active", isUpload);
+      document.getElementById("panelDetail").classList.toggle("active", isDetail);
+      document.getElementById("tabBtnCam").classList.toggle("active", isCam);
+      document.getElementById("tabBtnUpload").classList.toggle("active", isUpload);
+      document.getElementById("tabBtnDetail").classList.toggle("active", isDetail);
+      if (!isCam && cameraRunning) {
+        stopCamera();
+      }
+    }
+
+    // Upload Foto (Drag & Drop + Klik)
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) handleUpload(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length > 0) handleUpload(fileInput.files[0]);
+    });
+
+    async function handleUpload(file) {
+      const preview = document.getElementById("uploadPreview");
+      const previewImg = document.getElementById("uploadPreviewImg");
+      previewImg.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+
+      document.getElementById("uploadResultArea").innerHTML = `
+        <div class="empty-state">
+          <div class="state-pill">MEMPROSES</div>
+          <h4>Mengekstrak Fitur GLCM &amp; Klasifikasi KNN...</h4>
+        </div>
+      `;
+
+      const fd = new FormData();
+      fd.append("file", file);
+
+      try {
+        const res = await fetch("/api/predict_upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!data.ok) {
+          document.getElementById("uploadResultArea").innerHTML = `
+            <div class="empty-state">
+              <div class="state-pill">GAGAL</div>
+              <h4>Tidak Dapat Memproses Gambar</h4>
+              <p>${escapeHtml(data.error)}</p>
+            </div>
+          `;
+          return;
+        }
+        renderResultCard(
+          "uploadResultArea",
+          data,
+          "Belum Terdeteksi Kain — Coba foto kain lebih dekat atau matikan Filter Non-Kain"
+        );
+      } catch (err) {
+        document.getElementById("uploadResultArea").innerHTML = `
+          <div class="empty-state">
+            <div class="state-pill">ERROR</div>
+            <h4>Gagal terhubung ke server Flask</h4>
+          </div>
+        `;
+      }
+    }
+
+    // Pastikan kamera dilepas bersih saat tab browser ditutup
+    window.addEventListener("beforeunload", () => {
+      if (cameraRunning) {
+        navigator.sendBeacon("/api/camera/stop");
+      }
+    });
+  </script>
+</body>
+</html>
